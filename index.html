@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ร้านกาแฟ Supaporn — POS (Pink Pastel)</title>
+
+<meta name="theme-color" content="#ffd7e8" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr/npm/qrcode/build/qrcode.min.js"></script>
+
+<style>
+:root{
+  --bg:#fff5f8; --card:#fff; --accent:#ff86b0; --accent-2:#ffc0d6;
+  --muted:#a66b7f; --line:#ffe6ef; --shadow:0 6px 20px rgba(255,150,170,0.12);
+  --radius:14px;
+  font-family: Inter, system-ui, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#fff5f8 0%, #fff0f6 100%);color:#3b2130}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 6px 18px rgba(255,140,170,0.12);color:white;position:sticky;top:0;z-index:50}
+.header-left{display:flex;align-items:center;gap:12px}
+.logo-box{width:48px;height:48px;background:rgba(255,255,255,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.logo-text{font-weight:700;font-size:16px;letter-spacing:0.2px}
+nav a{color:white;text-decoration:none;margin-left:12px;font-weight:600;opacity:0.95}
+.container{max-width:1100px;margin:20px auto;padding:0 16px}
+.page{display:none}
+.page.active{display:block}
+
+/* layout */
+.grid{display:flex;gap:18px;align-items:flex-start}
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;flex:1}
+.card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line)}
+.product img{width:100%;height:140px;object-fit:cover;border-radius:10px;cursor:pointer}
+.h4{font-size:16px;margin:8px 0 4px}
+.p-muted{color:var(--muted);font-size:13px;margin:0}
+
+/* buttons */
+.btn{padding:8px 12px;border:none;border-radius:10px;background:var(--accent);color:white;cursor:pointer;font-weight:700}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.filter-btns{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+
+/* cart */
+.cart{position:sticky;top:22px;max-width:320px;width:320px;flex-shrink:0}
+.cart-item{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}
+.qty-controls{display:flex;gap:6px;align-items:center}
+.qty-controls input{width:48px;padding:6px;border-radius:8px;border:1px solid var(--line);text-align:center}
+
+/* receipt */
+.receipt{max-width:480px;margin:16px auto;padding:18px;border-radius:12px;background:linear-gradient(180deg,#fff,#fff5f8);border:1px solid var(--line);box-shadow:var(--shadow)}
+.receipt h2{text-align:center;margin:0 0 8px}
+
+/* small label style for printing label */
+@media print {
+  body *{visibility:hidden}
+  #print-label, #print-label *{visibility:visible}
+  #print-label{position:absolute;left:0;top:0;width:320px}
+}
+
+/* admin charts */
+canvas{max-width:100%;margin:12px auto}
+
+/* install button */
+.install-btn{background:#ff6f9a;padding:8px 10px;border-radius:9px;color:rgb(255, 255, 255);border:none;font-weight:700;cursor:pointer}
+
+/* responsive */
+@media (max-width:900px){
+  .grid{flex-direction:column}
+  .cart{width:100%;position:relative;top:0}
+}
+
+/* image modal slider */
+.modal {position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:200}
+.modal .inner{background:rgb(255, 255, 255);padding:12px;border-radius:12px;max-width:720px;width:95%;max-height:90%;display:flex;flex-direction:column;align-items:center}
+.modal img{max-width:100%;max-height:60vh;border-radius:10px}
+.modal .controls{display:flex;gap:8px;margin-top:8px}
+.stock-badge{font-size:12px;padding:6px 8px;background:#fff0f6;border-radius:10px;border:1px solid var(--line);display:inline-block;margin-top:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-box" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="6" y="10" width="52" height="40" rx="8" fill="#fff" opacity="0.12"/>
+        <path d="M32 18c6 0 8 4 8 8s-2 8-8 8-8-4-8-8 2-8 8-8z" fill="#ff6f98"/>
+        <path d="M20 34c0 7 5 12 12 12s12-5 12-12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div style="margin-left:8px">
+      <div class="logo-text">Supaporn</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.9)">กาแฟ & ขนม — POS</div>
+    </div>
+  </div>
+
+  <nav>
+    <a href="#home">เมนู</a>
+    <a href="#receipt">ใบเสร็จรับเงิน</a>
+    <a href="#admin">หลังบ้าน</a>
+    <button id="btn-install" class="install-btn" style="margin-left:10px;display:none">ติดตั้งเป็นแอป</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- home -->
+  <div id="home" class="page active">
+    <div class="filter-btns">
+      <button class="btn" onclick="playClick();filterCat('all')">ทั้งหมด</button>
+      <button class="btn" onclick="playClick();filterCat('coffee')">กาแฟ</button>
+      <button class="btn" onclick="playClick();filterCat('milktea')">ชานม</button>
+      <button class="btn" onclick="playClick();filterCat('cake')">เค้ก & ขนม</button>
+      <button class="btn ghost" onclick="playClick();openSearch()">🔍 ค้นหา</button>
+    </div>
+
+    <div class="grid">
+      <div class="products card" id="products" style="padding:12px"></div>
+
+      <aside class="cart card">
+        <h3>ตะกร้า</h3>
+        <div id="cart-list"></div>
+        <p style="margin:8px 0">รวม: <strong id="cart-total">0</strong> บาท</p>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="playClick();goCheckout()">ไปชำระเงิน</button>
+          <button class="btn ghost" onclick="playClick();clearCart()">ล้าง</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- checkout -->
+  <div id="checkout" class="page card" style="padding:16px">
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px">
+        <h3>ชำระเงิน</h3>
+        <p>ยอดรวม: <strong id="checkout-total">0</strong> บาท</p>
+        <label>รับเงิน</label>
+        <input id="cash-input" type="number" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line)" />
+        <p>เงินทอน: <strong id="change">0</strong> บาท</p>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" onclick="playClick();confirmPayment()">ยืนยัน</button>
+          <button class="btn ghost" onclick="playClick();backToHome()">ย้อนกลับ</button>
+        </div>
+
+        <div class="qr-box" style="margin-top:12px;">
+          <h4>สแกนจ่ายด้วย QR</h4>
+          <canvas id="qr-code"></canvas>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button class="btn" onclick="playClick();printReceiptWithQR()">พิมพ์ใบเสร็จ + QR</button>
+          <button class="btn ghost" onclick="playClick();printLabel()">พิมพ์ป้าย (Label)</button>
+        </div>
+      </div>
+
+      <aside class="cart" style="flex-basis:300px">
+        <div class="card" style="padding:12px">
+          <h4>ตะกร้า</h4>
+          <div id="cart-list-checkout"></div>
+          <p>รวม: <strong id="cart-total-checkout">0</strong> บาท</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- receipt display -->
+  <div id="receipt" class="page">
+    <div class="receipt" id="receipt-box">
+      <h2>ใบเสร็จรับเงิน</h2>
+      <div id="receipt-meta"></div>
+      <hr>
+      <table id="receipt-table" style="width:100%"></table>
+      <hr>
+      <div class="total">รวม <span id="receipt-total"></span> บาท</div>
+      <div>รับเงิน <span id="receipt-paid"></span> บาท</div>
+      <div>เงินทอน <span id="receipt-change"></span> บาท</div>
+      <hr>
+      <p style="text-align:center;font-weight:bold;">ขอบคุณที่ใช้บริการ ☕💛</p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+        <button class="btn" onclick="playClick();window.print()">พิมพ์สลิป</button>
+        <button class="btn ghost" onclick="playClick();backFromReceipt()">ย้อนกลับ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- admin -->
+  <div id="admin" class="page card" style="padding:12px">
+    <h3>หลังบ้านร้านกาแฟ SUPAPORN</h3>
+    <label>เลือกวันที่: <input type="date" id="filter-date" class="date-filter" onchange="playClick();updateAdmin()"></label>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="summary card" style="padding:10px">
+        <p>กาแฟสดขายได้: <span id="sumCoffee">0</span> แก้ว</p>
+        <p>ชานมขายได้: <span id="sumMilkTea">0</span> แก้ว</p>
+        <p>ขนมขายได้: <span id="sumCake">0</span> ชิ้น</p>
+        <p>ยอดขายรวม: <span id="sumTotal">0</span> บาท</p>
+        <button class="btn" onclick="playClick();downloadCSV()">ดาวน์โหลด CSV</button>
+      </div>
+
+      <div style="flex:1;min-width:260px">
+        <canvas id="chartSales" width="400" height="200"></canvas>
+      </div>
+      <div style="width:260px">
+        <canvas id="chartCategory" width="400" height="200"></canvas>
+      </div>
+    </div>
+
+    <h4>สลิปย้อนหลัง</h4>
+    <div id="orders-list"></div>
+  </div>
+
+</div>
+
+<!-- hidden printable label element -->
+<div id="print-label" style="display:none;padding:10px;font-family:Arial;width:320px">
+  <div style="text-align:center;font-weight:700;font-size:18px;margin-bottom:6px">ร้านกาแฟ Supaporn</div>
+  <div id="label-body"></div>
+  <div style="margin-top:8px;text-align:center">ขอบคุณค่ะ ☕</div>
+</div>
+
+<!-- image modal slider -->
+<div id="img-modal" class="modal" onclick="closeModalIfBackground(event)">
+  <div class="inner" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+    <img id="modal-img" src="" alt="ภาพสินค้า"/>
+    <div class="controls" style="justify-content:space-between;width:100%">
+      <div>
+        <button class="btn ghost" onclick="playClick();prevImage()">◀ ก่อนหน้า</button>
+        <button class="btn" onclick="playClick();nextImage()">ถัดไป ▶</button>
+      </div>
+      <div>
+        <button class="btn ghost" onclick="playClick();closeModal()">ปิด</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   Data & State (with stock & images & temp)
+   ========================= */
+
+let lastPage='home';
+const products = [
+  {id:1,cat:'coffee',name:'อเมริกาโน่',price:45, images:[
+    'https://www.1376delivery.com/productimages/2415_20.OTT_Americano%20(Cold).jpg'
+  ], defaultStock:10},
+  {id:2,cat:'coffee',name:'ลาเต้',price:60, images:[
+    'https://media.istockphoto.com/id/1409749018/th/%E0%B8%A3%E0%B8%B9%E0%B8%9B%E0%B8%96%E0%B9%88%E0%B8%B2%E0%B8%A2/%E0%B8%81%E0%B8%B2%E0%B9%81%E0%B8%9F%E0%B8%A5%E0%B8%B2%E0%B9%80%E0%B8%95%E0%B9%89%E0%B9%80%E0%B8%A2%E0%B9%87%E0%B8%99%E0%B8%9A%E0%B8%99%E0%B9%81%E0%B8%81%E0%B9%89%E0%B8%A7%E0%B8%9E%E0%B8%A5%E0%B8%B2%E0%B8%AA%E0%B8%95%E0%B8%B4%E0%B8%81%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AB%E0%B8%A5%E0%B8%AD%E0%B8%94%E0%B8%94%E0%B8%B9%E0%B8%94%E0%B8%9E%E0%B8%B7%E0%B9%89%E0%B8%99%E0%B8%AB%E0%B8%A5%E0%B8%B1%E0%B8%87%E0%B8%AA%E0%B8%B5%E0%B8%82%E0%B8%B2%E0%B8%A7%E0%B9%81%E0%B8%A2%E0%B8%81%E0%B9%81%E0%B8%99%E0%B8%A7%E0%B8%84%E0%B8%B4%E0%B8%94%E0%B9%80%E0%B8%84%E0%B8%A3%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%94%E0%B8%B7%E0%B9%88%E0%B8%A1%E0%B8%A4%E0%B8%94%E0%B8%B9%E0%B8%A3%E0%B9%89%E0%B8%AD%E0%B8%99.jpg?s=612x612&w=0&k=20&c=Z3zNKj0aItp4edksKSz9ezsbZ86epdiD74ne75O9t8Q=',
+  ], defaultStock:8},
+  {id:3,cat:'coffee',name:'คาปูชิโน่',price:65, images:[
+    'https://s359.kapook.com/pagebuilder/d5725442-1458-4a0e-83b2-2ec0e6908d3d.jpg'
+  ], defaultStock:6},
+  {id:4,cat:'milktea',name:'ชานมไข่มุก',price:55,images:[
+    'https://s3-ap-southeast-1.amazonaws.com/afterklassprodjava11stack-bucket83908e77-ov7eq3s0mv9d/uploads/images/post/6d6aa12a-be2b-4964-af3f-e6a39de4168b_3_1126.jpg'
+  ], defaultStock:12},
+  {id:4,cat:'milktea',name:'ชาเขียว',price:55,images:[
+    'https://www.bluemochatea.com/wp-content/uploads/2019/12/%E0%B8%8A%E0%B8%B2%E0%B9%80%E0%B8%82%E0%B8%B5%E0%B8%A2%E0%B8%A7%E0%B8%9F%E0%B8%AD%E0%B8%87%E0%B8%99%E0%B8%A1.jpg'
+  ], defaultStock:12},
+  {id:5,cat:'milktea',name:'ชานมชมพู',price:55,images:[
+    'https://www.sgethai.com/wp-content/uploads/2022/06/16042024-pinkmilk-001.webp'
+  ], defaultStock:5},
+  {id:6,cat:'cake',name:'เค้กช็อกโกแลต',price:85,images:[
+    'https://image.makewebcdn.com/makeweb/m_1920x0/I1MJQjJJO/Cake/S__14204991.jpg'
+  ], defaultStock:7},
+  {id:7,cat:'cake',name:'มัฟฟินบลูเบอร์รี่',price:70,images:[
+    'https://www.pholfoodmafia.com/wp-content/uploads/2023/04/7Thai-Chilli-Beef-Curry-with-Coconut-Rice-1.jpg'
+  ], defaultStock:9},
+  {id:8,cat:'coffee',name:'มอคค่า',price:75,images:[
+    'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=900'
+  ], defaultStock:6},
+  {id:9,cat:'cake',name:'ครัวซองต์เนย',price:45,images:[
+    'https://image.makewebcdn.com/makeweb/0/Ub8wb5z91/A251024/RAXZ_1.webp?v=202405291424'
+  ], defaultStock:11},
+  {id:10,cat:'milktea',name:'ชานมเย็น',price:50,images:[
+    'https://p.lnwfile.com/ct64po.png'
+  ], defaultStock:4}
+];
+
+// Determine which categories are stock-managed. ตามที่ขอ: กาแฟและชานม ไม่ต้องมีสต็อกแสดง/ไม่จัดการสต็อก
+function isStockManaged(p){
+  return p.cat === 'cake'; // เฉพาะขนมให้มีสต็อก
+}
+
+let stock = JSON.parse(localStorage.getItem('stock')||'{}');
+// initialize stock only for managed products
+products.forEach(p=>{ if(isStockManaged(p) && typeof stock[p.id] === 'undefined') stock[p.id] = p.defaultStock; });
+localStorage.setItem('stock', JSON.stringify(stock));
+
+let cart = JSON.parse(localStorage.getItem('cart')||'[]');
+let orders = JSON.parse(localStorage.getItem('orders')||'[]');
+
+/* =========================
+   Utility: Play click sound (WebAudio)
+   ========================= */
+function playClick(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = 880;
+    g.gain.value = 0.02;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    setTimeout(()=>{o.stop(); ctx.close();},60);
+  }catch(e){}
+}
+
+/* =========================
+   Render products (show stock only for managed)
+   ========================= */
+function loadProducts(){
+  const box = document.getElementById('products'); box.innerHTML = '';
+  products.forEach(p=>{
+    const imgSrc = p.images && p.images[0] ? p.images[0] : (p.img||'');
+    const stockCount = stock[p.id] || 0;
+    let addonSelect='';
+    if(p.cat==='milktea'){
+      addonSelect = `<select class="select-addon" id="addon-${p.id}" style="width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);margin-top:8px">
+        <option value="">-- เลือกท้อปปิ้ง --</option>
+        <option value="ไข่มุก">ไข่มุก</option>
+        <option value="บุก">บุก</option>
+      </select>`;
+    }
+    // temperature for drinks: coffee can have ร้อน/เย็น, milktea NO ร้อน (เฉพาะเย็น)
+    let tempSelect = '';
+    if(p.cat === 'coffee'){
+      tempSelect = `<select class="select-temp" id="temp-${p.id}" style="width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);margin-top:8px">
+        <option value="ร้อน">ร้อน</option>
+        <option value="เย็น">เย็น</option>
+      </select>`;
+    } else if(p.cat === 'milktea'){
+      tempSelect = `<input type="hidden" id="temp-${p.id}" value="เย็น" />`; // fix เป็นเย็น เท่านั้น
+    }
+
+    const el = document.createElement('div');
+    el.className = 'card product';
+    el.setAttribute('data-cat', p.cat);
+    el.innerHTML = `
+      <img src="${imgSrc}" alt="${p.name}" loading="lazy" onclick="playClick();openImageModal(${p.id})"/>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div>
+          <div class="h4">${p.name}</div>
+          <div class="p-muted">${p.price} บาท</div>
+          ${isStockManaged(p) ? `<div class="stock-badge" id="stock-badge-${p.id}">คงเหลือ ${stockCount} ชิ้น</div>` : ''}
+        </div>
+        <div>
+          <button class="btn" onclick="playClick();addToCart(${p.id})" id="add-btn-${p.id}">เพิ่ม</button>
+        </div>
+      </div>
+      ${tempSelect}
+      ${addonSelect}
+    `;
+    box.appendChild(el);
+    // disable add if out of stock (only for managed)
+    const addBtn = document.getElementById(`add-btn-${p.id}`);
+    if(isStockManaged(p) && (stockCount <= 0)) addBtn.disabled = true;
+  });
+}
+
+/* =========================
+   Image modal slider
+   ========================= */
+let modalIndex = 0;
+let modalImages = [];
+function openImageModal(productId){
+  const p = products.find(x=>x.id===productId);
+  modalImages = p.images || [];
+  modalIndex = 0;
+  if(modalImages.length === 0) return;
+  document.getElementById('modal-img').src = modalImages[modalIndex];
+  document.getElementById('img-modal').style.display = 'flex';
+}
+function closeModal(){ document.getElementById('img-modal').style.display = 'none'; modalImages = []; }
+function nextImage(){ if(modalImages.length===0) return; modalIndex = (modalIndex+1)%modalImages.length; document.getElementById('modal-img').src = modalImages[modalIndex]; }
+function prevImage(){ if(modalImages.length===0) return; modalIndex = (modalIndex-1+modalImages.length)%modalImages.length; document.getElementById('modal-img').src = modalImages[modalIndex]; }
+function closeModalIfBackground(e){ if(e.target.id === 'img-modal') closeModal(); }
+
+/* =========================
+   Cart with edit qty + stock adjustments
+   ========================= */
+function saveStock(){ localStorage.setItem('stock', JSON.stringify(stock)); }
+function saveCart(){ localStorage.setItem('cart', JSON.stringify(cart)); }
+
+function renderCart(){
+  const boxHome = document.getElementById('cart-list'); boxHome.innerHTML='';
+  const boxCheckout = document.getElementById('cart-list-checkout'); boxCheckout.innerHTML='';
+  let total = 0;
+  cart.forEach((i, idx)=>{
+    total += i.price * i.qty;
+    const desc = (i.addon ? ` (${i.addon})` : '') + (i.temp ? ` [${i.temp}]` : '');
+    const html = `
+      <div class="cart-item">
+        <div style="flex:1">
+          <div style="font-weight:700">${i.name}${desc}</div>
+          <div style="margin-top:6px" class="qty-controls">
+            <button class="btn ghost" onclick="playClick();changeQty(${idx}, -1)">−</button>
+            <input type="number" min="1" value="${i.qty}" onchange="setQtyFromInput(${idx}, this.value)" />
+            <button class="btn" onclick="playClick();changeQty(${idx}, 1)">+</button>
+            <button class="btn ghost" style="margin-left:8px" onclick="playClick();removeCartItem(${idx})">ลบ</button>
+          </div>
+        </div>
+        <div style="margin-left:10px;white-space:nowrap">${i.price*i.qty} ฿</div>
+      </div>
+    `;
+    boxHome.innerHTML += html;
+    boxCheckout.innerHTML += `<div style="padding:6px 0">${i.name}${desc} x ${i.qty} — ${i.price*i.qty}฿</div>`;
+  });
+  document.getElementById('cart-total').innerText = total;
+  document.getElementById('cart-total-checkout').innerText = total;
+  document.getElementById('checkout-total').innerText = total;
+  saveCart();
+  // update stock badges & disable add buttons if needed
+  products.forEach(p=>{
+    if(isStockManaged(p)){
+      const stockCount = stock[p.id] || 0;
+      const badge = document.getElementById(`stock-badge-${p.id}`);
+      if(badge) badge.innerText = `คงเหลือ ${stockCount} ชิ้น`;
+      const addBtn = document.getElementById(`add-btn-${p.id}`);
+      if(addBtn) addBtn.disabled = (stockCount <= 0);
+    }
+  });
+}
+
+function addToCart(id){
+  const p = products.find(x=>x.id===id);
+  // get addon & temp
+  let addon = '';
+  const sel = document.getElementById(`addon-${id}`);
+  if(sel) addon = sel.value;
+  let temp = '';
+  const tsel = document.getElementById(`temp-${id}`);
+  if(tsel) temp = tsel.value;
+  // Stock handling: if managed, check stock
+  if(isStockManaged(p)){
+    const stockCount = stock[id] || 0;
+    if(stockCount <= 0){ alert('สินค้าหมด (stock = 0)'); return; }
+  }
+  // try find same item (id + addon + temp)
+  const found = cart.find(x=>x.id===id && x.addon===addon && x.temp===temp);
+  if(found){
+    // if managed, ensure stock allows increase by 1
+    if(isStockManaged(p)){
+      if((stock[p.id]||0) <= 0){ alert('สต็อกไม่พอ'); return; }
+      found.qty += 1;
+      stock[p.id] -= 1;
+    } else {
+      found.qty += 1;
+    }
+  } else {
+    cart.push({id:p.id,cat:p.cat,name:p.name,price:p.price,qty:1,addon,temp});
+    if(isStockManaged(p)) stock[p.id] = (stock[p.id]||0) - 1;
+  }
+  saveStock();
+  renderCart();
+}
+
+function changeQty(cartIndex, delta){
+  const item = cart[cartIndex];
+  if(!item) return;
+  const p = products.find(x=>x.id===item.id);
+  if(delta === -1){
+    if(item.qty <= 1){
+      removeCartItem(cartIndex);
+      return;
+    } else {
+      item.qty -= 1;
+      if(isStockManaged(p)) stock[item.id] = (stock[item.id]||0) + 1; // restore one to stock
+    }
+  } else if(delta === 1){
+    if(isStockManaged(p)){
+      if((stock[item.id]||0) <= 0){ alert('สต็อกไม่พอ'); return; }
+      item.qty += 1;
+      stock[item.id] = (stock[item.id]||0) - 1;
+    } else {
+      item.qty += 1;
+    }
+  }
+  saveStock();
+  renderCart();
+}
+
+function setQtyFromInput(cartIndex, value){
+  let v = Number(value||0);
+  if(!Number.isFinite(v) || v < 1) v = 1;
+  const item = cart[cartIndex];
+  if(!item) return;
+  const p = products.find(x=>x.id===item.id);
+  const diff = v - item.qty;
+  if(diff === 0) return;
+  if(isStockManaged(p)){
+    if(diff > 0){
+      if((stock[item.id]||0) < diff){ alert('สต็อกไม่พอ'); return; }
+      item.qty = v;
+      stock[item.id] -= diff;
+    } else {
+      item.qty = v;
+      stock[item.id] += (-diff);
+    }
+  } else {
+    item.qty = v;
+  }
+  if(item.qty <= 0) removeCartItem(cartIndex);
+  saveStock();
+  renderCart();
+}
+
+function removeCartItem(cartIndex){
+  const item = cart[cartIndex];
+  if(!item) return;
+  const p = products.find(x=>x.id===item.id);
+  // restore stock if managed
+  if(isStockManaged(p)) stock[item.id] = (stock[item.id]||0) + item.qty;
+  cart.splice(cartIndex,1);
+  saveStock();
+  renderCart();
+}
+
+function clearCart(){
+  // restore all stock from cart (only managed)
+  cart.forEach(i=>{ const p = products.find(x=>x.id===i.id); if(isStockManaged(p)) stock[i.id] = (stock[i.id]||0) + i.qty; });
+  cart = [];
+  saveStock(); saveCart();
+  renderCart();
+}
+
+function filterCat(cat){
+  document.querySelectorAll('.product').forEach(p=>p.style.display = (cat==='all' || p.getAttribute('data-cat')===cat) ? 'block' : 'none');
+}
+
+/* =========================
+   Routing & pages
+   ========================= */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const page = document.getElementById(id);
+  if(page) page.classList.add('active');
+  location.hash = id;
+  lastPage = id;
+}
+window.addEventListener('hashchange', ()=> {
+  const id = location.hash.replace('#','') || 'home';
+  showPage(id);
+});
+function goCheckout(){ if(cart.length===0){ alert('ยังไม่ได้เลือกสินค้า'); return; } showPage('checkout'); generateQR(); }
+
+/* checkout calculations */
+document.getElementById('cash-input').addEventListener('input', ()=>{
+  const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const cash = Number(document.getElementById('cash-input').value||0);
+  document.getElementById('change').innerText = (cash - total >= 0 ? (cash - total) : 0);
+});
+
+/* confirm payment */
+function confirmPayment(){
+  const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const cash = Number(document.getElementById('cash-input').value||0);
+  if(cash < total){ if(!confirm('รับเงินน้อยกว่ายอดรวม ต้องการบันทึกเป็นหนี้หรือไม่?')) return; }
+  const change = cash - total;
+  const order = { id: Date.now(), items: JSON.parse(JSON.stringify(cart)), total, cash, change, date: new Date().toISOString() };
+  orders.push(order);
+  localStorage.setItem('orders', JSON.stringify(orders));
+  lastPage = 'home';
+  showReceipt(order);
+  cart = [];
+  saveCart();
+  updateAdmin();
+}
+
+/* show receipt */
+function showReceipt(order){
+  if(typeof order === 'number') order = orders.find(o=>o.id===order);
+  if(!order) return;
+  // keep caller page in lastPage if not set
+  showPage('receipt');
+  document.getElementById('receipt-meta').innerHTML = `วันที่: ${new Date(order.date).toLocaleString('th-TH')}`;
+  document.getElementById('receipt-table').innerHTML = order.items.map(i=>{
+    const desc = i.addon ? ` (${i.addon})` : '';
+    const temp = i.temp ? ` [${i.temp}]` : '';
+    return `<tr><td>${i.name}${desc}${temp} x ${i.qty}</td><td style="text-align:right">${i.price*i.qty}</td></tr>`;
+  }).join('');
+  document.getElementById('receipt-total').innerText = order.total;
+  document.getElementById('receipt-paid').innerText = order.cash;
+  document.getElementById('receipt-change').innerText = order.change;
+}
+
+/* print receipt with QR (opens new window) */
+function printReceiptWithQR(){
+  const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const cash = Number(document.getElementById('cash-input').value||0);
+  const change = cash - total;
+  const html = `
+    <div style="padding:18px;font-family:Arial;max-width:380px;margin:auto;background:white;border-radius:8px;border:1px solid #eee">
+      <h2 style="text-align:center;margin:6px 0">ร้านกาแฟ Supaporn</h2>
+      <p style="text-align:center;margin:2px 0">ใบเสร็จ</p>
+      <hr/>
+      <p>ยอดรวม: ${total} บาท</p>
+      <p>รับเงิน: ${cash} บาท</p>
+      <p>เงินทอน: ${change} บาท</p>
+      <div style="text-align:center;margin-top:8px"><canvas id="printQR" width="140" height="140"></canvas></div>
+      <p style="text-align:center;margin-top:8px;font-weight:bold">ขอบคุณที่ใช้บริการ ☕</p>
+    </div>
+  `;
+  const w = window.open('','_blank');
+  w.document.write(html);
+  w.document.close();
+  QRCode.toCanvas(w.document.getElementById('printQR'),`ร้าน Supaporn
+ยอด ${total} บาท`,{width:140});
+  w.focus();
+  w.print();
+}
+
+/* print small label (for cup sticker / kitchen) */
+function printLabel(){
+  const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const lines = cart.map(i => `${i.name}${i.addon? ' ('+i.addon+')':''}${i.temp? ' ['+i.temp+']':''} x ${i.qty} — ${i.price*i.qty}฿`).join('<br>');
+  const body = `<div style="font-size:14px">${lines}<hr>รวม ${total}฿</div>`;
+  document.getElementById('label-body').innerHTML = body;
+  const old = document.getElementById('print-label').style.display;
+  document.getElementById('print-label').style.display = 'block';
+  window.print();
+  document.getElementById('print-label').style.display = old;
+}
+
+/* admin */
+function updateAdmin(){
+  const selectedDate = document.getElementById('filter-date').value || new Date().toISOString().slice(0,10);
+  const filteredOrders = orders.filter(o=>o.date.slice(0,10)===selectedDate);
+  let coffee=0,milk=0,cake=0,total=0;
+  filteredOrders.forEach(o=>{
+    total += o.total;
+    o.items.forEach(i=>{
+      if(i.cat==='coffee') coffee += i.qty;
+      else if(i.cat==='milktea') milk += i.qty;
+      else if(i.cat==='cake') cake += i.qty;
+    });
+  });
+  document.getElementById('sumCoffee').innerText = coffee;
+  document.getElementById('sumMilkTea').innerText = milk;
+  document.getElementById('sumCake').innerText = cake;
+  document.getElementById('sumTotal').innerText = total;
+
+  try{
+    new Chart(document.getElementById('chartSales'),{type:'line',data:{labels:filteredOrders.map(o=>new Date(o.date).toLocaleTimeString()),datasets:[{label:'ยอดขาย',data:filteredOrders.map(o=>o.total),fill:true,backgroundColor:'rgba(255,110,150,0.12)',borderColor:'#ff6f9a'}]}});
+    new Chart(document.getElementById('chartCategory'),{type:'pie',data:{labels:['กาแฟ','ชานม','เค้ก'],datasets:[{data:[coffee,milk,cake],backgroundColor:['#ff9fb3','#ffc0d6','#ffd7e8']}]}});
+  }catch(e){}
+  document.getElementById('orders-list').innerHTML = filteredOrders.map(o=>`<div class="card" style="margin-top:8px;padding:8px"><a href="#" onclick="playClick();lastPage='admin';showReceipt(${o.id});return false" class="order-link">${o.id} — ${o.total} บาท</a></div>`).join('') || '<div style="color:#a66;margin-top:8px">ไม่พบรายการ</div>';
+}
+
+/* CSV */
+function downloadCSV(){
+  let csv = 'OrderID,Total,Date';
+  orders.forEach(o=>{ csv += `${o.id},${o.total},${o.date}
+`; });
+  const blob = new Blob([csv],{type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'orders.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+/* QR generation for checkout */
+function generateQR(){
+  const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const text = `ร้าน Supaporn
+ยอดชำระ: ${total} บาท`;
+  const canvas = document.getElementById('qr-code');
+  QRCode.toCanvas(canvas, text, {width:180}, function(err){ if(err) console.error(err); });
+}
+
+/* init */
+loadProducts(); renderCart(); updateAdmin();
+
+/* navigation initial */
+if(location.hash) showPage(location.hash.replace('#',''));
+
+/* small helpers */
+function backToHome(){ showPage('home'); }
+function backFromReceipt(){ if(lastPage) showPage(lastPage); else showPage('home'); }
+function openSearch(){
+  const term = prompt('ค้นหาเมนู (ชื่อ)');
+  if(!term) return;
+  document.querySelectorAll('.product').forEach(p=>{ const txt = p.querySelector('.h4').innerText.toLowerCase(); p.style.display = txt.includes(term.toLowerCase()) ? 'block' : 'none'; });
+}
+
+/* PWA: manifest & service worker via Blob (keeps single file) */
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.getElementById('btn-install');
+  btn.style.display = 'inline-block';
+  btn.onclick = async () => {
+    btn.style.display = 'none';
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  };
+});
+
+const manifest = {
+  name: "ร้านกาแฟ Supaporn",
+  short_name: "ร้านกาแฟ Supaporn",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#fff5f8",
+  theme_color: "#ffd7e8",
+  icons: [
+    { src: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='https://i.pinimg.com/736x/bc/52/5f/bc525f0c2612e5f61ef01f8fe274b379.jpg' width='192' height='192'><rect width='100%' height='100%' rx='28' fill='#ff9fb3'/><text x='50%' y='55%' font-size='70' text-anchor='middle' font-family='Arial' fill='white'>S</text></svg>`), sizes: "192x192", type: "image/svg+xml" }
+  ]
+};
+const manBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+const manURL = URL.createObjectURL(manBlob);
+const link = document.createElement('link'); link.rel = 'manifest'; link.href = manURL; document.head.appendChild(link);
+
+const swCode = `
+self.addEventListener('install', event => { self.skipWaiting(); });
+self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
+self.addEventListener('fetch', event => { event.respondWith(fetch(event.request).catch(()=>caches.match(event.request))); });
+`;
+const swBlob = new Blob([swCode], {type: 'application/javascript'});
+const swURL = URL.createObjectURL(swBlob);
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register(swURL).then(()=>console.log('SW registered (blob)')).catch(e=>console.warn('SW fail',e));
+}
+
+/* Save orders & cart & stock periodically */
+window.addEventListener('beforeunload', ()=> {
+  localStorage.setItem('cart', JSON.stringify(cart));
+  localStorage.setItem('orders', JSON.stringify(orders));
+  localStorage.setItem('stock', JSON.stringify(stock));
+});
+
+/* Expose for debug */
+window._pos = {cart,orders,addToCart,renderCart,loadProducts,stock};
+</script>
+</body>
+</html>
